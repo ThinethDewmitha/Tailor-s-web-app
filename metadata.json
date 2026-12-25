@@ -1,0 +1,6 @@
+{
+  "name": "Sugandhi Tailors (සුගන්ධි ටේලර්ස්)",
+  "description": "Bilingual (English + Sinhala) bespoke tailoring platform for Sugandhi Tailors featuring customer order studio, exact saree jacket and dress measurements vault, quote and payment approvals, Gmail dispatch, analytics, and Gemini AI tailoring assistance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

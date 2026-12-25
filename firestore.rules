@@ -1,0 +1,343 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'sugandhitailors@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || isStr(data[key], maxLen);
+    }
+
+    function isNonNegNum(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100000000;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidProfile(data) {
+      return data.keys().hasAll(['fullName', 'email', 'role', 'preferredLang', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['fullName', 'email', 'phone', 'address', 'role', 'preferredLang', 'notes', 'createdAt', 'updatedAt'])
+        && isStr(data.fullName, 120) && data.fullName.size() >= 1
+        && isStr(data.email, 160)
+        && isOptStr(data, 'phone', 32)
+        && isOptStr(data, 'address', 300)
+        && data.role in ['customer', 'admin']
+        && data.preferredLang in ['en', 'si']
+        && isOptStr(data, 'notes', 1000)
+        && isStr(data.createdAt, 40)
+        && isStr(data.updatedAt, 40);
+    }
+
+    function isValidFabric(data) {
+      return data.keys().hasAll(['nameEn', 'nameSi', 'code', 'pricePerMeter', 'stockMeters', 'stockStatus', 'isActive', 'createdAt'])
+        && data.keys().hasOnly(['nameEn', 'nameSi', 'code', 'category', 'imageUrl', 'swatchColor', 'pricePerMeter', 'stockMeters', 'lowStockThreshold', 'stockStatus', 'isActive', 'createdAt'])
+        && isStr(data.nameEn, 120) && data.nameEn.size() >= 1
+        && isStr(data.nameSi, 120) && data.nameSi.size() >= 1
+        && isStr(data.code, 40)
+        && isOptStr(data, 'category', 60)
+        && isOptStr(data, 'imageUrl', 500)
+        && isOptStr(data, 'swatchColor', 20)
+        && isNonNegNum(data.pricePerMeter)
+        && isNonNegNum(data.stockMeters)
+        && (!('lowStockThreshold' in data) || isNonNegNum(data.lowStockThreshold))
+        && data.stockStatus in ['in_stock', 'low_stock', 'out_of_stock']
+        && data.isActive is bool
+        && isStr(data.createdAt, 40);
+    }
+
+    function isValidDesign(data) {
+      return data.keys().hasAll(['titleEn', 'titleSi', 'garmentType', 'basePrice', 'isActive', 'createdAt'])
+        && data.keys().hasOnly(['titleEn', 'titleSi', 'garmentType', 'description', 'imageUrl', 'basePrice', 'isActive', 'createdAt'])
+        && isStr(data.titleEn, 120) && data.titleEn.size() >= 1
+        && isStr(data.titleSi, 120) && data.titleSi.size() >= 1
+        && data.garmentType in ['saree_jacket', 'frock', 'skirt', 'school_frock', 'blouse', 'womens_wear', 'kids_wear', 'bridal_party', 'custom']
+        && isOptStr(data, 'description', 1000)
+        && isOptStr(data, 'imageUrl', 500)
+        && isNonNegNum(data.basePrice)
+        && data.isActive is bool
+        && isStr(data.createdAt, 40);
+    }
+
+    function isValidMeasurement(data) {
+      return data.keys().hasAll(['customerId', 'templateType', 'label', 'unit', 'values', 'version', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['customerId', 'customerName', 'templateType', 'label', 'unit', 'values', 'version', 'notes', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.customerId)
+        && isOptStr(data, 'customerName', 120)
+        && data.templateType in ['saree_jacket', 'normal_garment']
+        && isStr(data.label, 120) && data.label.size() >= 1
+        && data.unit in ['inch', 'cm']
+        && data.values is map && data.values.size() <= 20
+        && data.version is int && data.version >= 1 && data.version <= 1000
+        && isOptStr(data, 'notes', 1500)
+        && isStr(data.updatedBy, 128)
+        && isStr(data.createdAt, 40)
+        && isStr(data.updatedAt, 40);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderCode', 'customerId', 'customerName', 'garmentType', 'status', 'paymentMode', 'paymentStatus', 'createdAt', 'updatedAt'])
+        && isStr(data.orderCode, 32) && data.orderCode.matches('^ST-[0-9]{4}-[0-9]{4}$')
+        && isValidId(data.customerId)
+        && isStr(data.customerName, 120)
+        && isOptStr(data, 'customerEmail', 160)
+        && isOptStr(data, 'customerPhone', 32)
+        && isOptStr(data, 'customerAddress', 300)
+        && (!('source' in data) || data.source in ['online', 'physical'])
+        && (!('purchaseType' in data) || data.purchaseType in ['pickup', 'delivery'])
+        && data.garmentType in ['saree_jacket', 'frock', 'skirt', 'school_frock', 'blouse', 'womens_wear', 'kids_wear', 'bridal_party', 'custom']
+        && (!('customerOwnFabric' in data) || data.customerOwnFabric is bool)
+        && (!('customDesignUrls' in data) || (data.customDesignUrls is list && data.customDesignUrls.size() <= 3))
+        && isOptStr(data, 'description', 2000)
+        && isOptStr(data, 'desiredDate', 24)
+        && (!('isExpress' in data) || data.isExpress is bool)
+        && (!('quotedPrice' in data) || isNonNegNum(data.quotedPrice))
+        && (!('discountAmount' in data) || isNonNegNum(data.discountAmount))
+        && (!('finalPrice' in data) || isNonNegNum(data.finalPrice))
+        && (!('paidAmount' in data) || isNonNegNum(data.paidAmount))
+        && data.status in ['pending_quote', 'awaiting_confirmation', 'confirmed', 'cutting', 'stitching', 'fitting', 'ready', 'completed', 'cancelled']
+        && data.paymentMode in ['online', 'physical']
+        && data.paymentStatus in ['unpaid', 'pending_review', 'partial', 'paid', 'rejected']
+        && isOptStr(data, 'assignedTailor', 80)
+        && isOptStr(data, 'rackCode', 24)
+        && isOptStr(data, 'fittingDate', 24)
+        && isStr(data.createdAt, 40)
+        && isStr(data.updatedAt, 40);
+    }
+
+    function isValidPaymentProof(data) {
+      return data.keys().hasAll(['orderId', 'orderCode', 'customerId', 'amount', 'method', 'referenceCode', 'status', 'createdAt'])
+        && isValidId(data.orderId)
+        && isStr(data.orderCode, 32)
+        && isValidId(data.customerId)
+        && isOptStr(data, 'customerName', 120)
+        && isNonNegNum(data.amount)
+        && data.method in ['bank_transfer', 'cash', 'card', 'online_gateway']
+        && isStr(data.referenceCode, 80) && data.referenceCode.size() >= 1
+        && data.status in ['pending', 'approved', 'rejected']
+        && isStr(data.createdAt, 40);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['orderId', 'customerId', 'channel', 'recipient', 'message', 'status', 'createdAt'])
+        && isValidId(data.orderId)
+        && isValidId(data.customerId)
+        && data.channel in ['gmail', 'whatsapp', 'sms', 'in_app']
+        && isStr(data.recipient, 160)
+        && isStr(data.message, 3000)
+        && data.status in ['queued', 'sent', 'failed']
+        && isStr(data.createdAt, 40);
+    }
+
+    function isValidFitting(data) {
+      return data.keys().hasAll(['orderId', 'customerId', 'scheduledAt', 'locationMode', 'status', 'createdAt'])
+        && isValidId(data.orderId)
+        && isValidId(data.customerId)
+        && isStr(data.scheduledAt, 40)
+        && data.locationMode in ['in_shop', 'virtual']
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && isStr(data.createdAt, 40);
+    }
+
+    function isValidAudit(data) {
+      return data.keys().hasAll(['actorId', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && isStr(data.actorId, 128)
+        && isStr(data.action, 80)
+        && isStr(data.entityType, 60)
+        && isStr(data.entityId, 128)
+        && isStr(data.summary, 500)
+        && isStr(data.createdAt, 40);
+    }
+
+    // ---- Connection Probe (read-only ping) ----
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ---- Profiles (PII Isolated) ----
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidProfile(incoming())
+        && (incoming().role == 'customer' || isAdmin());
+      allow update: if isValidId(userId) && isVerified() && isValidProfile(incoming()) && (
+        isAdmin() ||
+        (isOwner(userId)
+          && incoming().role == existing().role
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'address', 'preferredLang', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---- Admin Registry (Server/Admin Managed Only) ----
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    // ---- Public Catalog Collections ----
+    match /fabrics/{fabricId} {
+      allow get: if isValidId(fabricId);
+      allow list: if true;
+      allow create: if isValidId(fabricId) && isAdmin() && isValidFabric(incoming());
+      allow update: if isValidId(fabricId) && isAdmin() && isValidFabric(incoming());
+      allow delete: if isValidId(fabricId) && isAdmin();
+    }
+
+    match /designs/{designId} {
+      allow get: if isValidId(designId);
+      allow list: if true;
+      allow create: if isValidId(designId) && isAdmin() && isValidDesign(incoming());
+      allow update: if isValidId(designId) && isAdmin() && isValidDesign(incoming());
+      allow delete: if isValidId(designId) && isAdmin();
+    }
+
+    // ---- Measurements Vault & Immutable History ----
+    match /measurements/{measurementId} {
+      allow get: if isValidId(measurementId) && isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(measurementId) && isVerified() && isValidMeasurement(incoming())
+        && (incoming().customerId == request.auth.uid || isAdmin());
+      allow update: if isValidId(measurementId) && isVerified() && isValidMeasurement(incoming()) && (
+        isAdmin() ||
+        (existing().customerId == request.auth.uid
+          && incoming().customerId == existing().customerId
+          && incoming().createdAt == existing().createdAt)
+      );
+      allow delete: if isValidId(measurementId) && isAdmin();
+
+      match /history/{historyId} {
+        allow get: if isValidId(historyId) && isSignedIn() && (
+          get(/databases/$(database)/documents/measurements/$(measurementId)).data.customerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/measurements/$(measurementId)).data.customerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(historyId) && isVerified() && (
+          get(/databases/$(database)/documents/measurements/$(measurementId)).data.customerId == request.auth.uid || isAdmin()
+        );
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- Orders & Subcollections ----
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId) && isVerified() && isValidOrder(incoming())
+        && (isAdmin() || (
+          incoming().customerId == request.auth.uid
+          && incoming().status == 'pending_quote'
+          && incoming().paymentStatus == 'unpaid'
+          && incoming().paidAmount == 0
+        ));
+      allow update: if isValidId(orderId) && isVerified() && isValidOrder(incoming()) && (
+        isAdmin() ||
+        (existing().customerId == request.auth.uid
+          && existing().status != 'completed'
+          && existing().status != 'cancelled'
+          && incoming().customerId == existing().customerId
+          && incoming().createdAt == existing().createdAt
+          && (
+            (existing().status == 'awaiting_confirmation'
+              && incoming().status == 'confirmed'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            (incoming().paymentStatus == 'pending_review'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']))
+          ))
+      );
+      allow delete: if isValidId(orderId) && isAdmin();
+
+      match /priceHistory/{entryId} {
+        allow get, list: if isSignedIn() && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(entryId) && isAdmin();
+        allow update, delete: if false;
+      }
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(messageId) && isVerified()
+          && incoming().senderId == request.auth.uid
+          && isStr(incoming().body, 1500)
+          && (get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid || isAdmin());
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- Payment Proofs ----
+    match /paymentProofs/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isVerified() && isValidPaymentProof(incoming())
+        && (isAdmin() || (incoming().customerId == request.auth.uid && incoming().status == 'pending'));
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPaymentProof(incoming());
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    // ---- Notification Logs (Admin Only) ----
+    match /notificationLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidNotification(incoming());
+      allow update: if isValidId(logId) && isAdmin() && isValidNotification(incoming());
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // ---- Fitting Appointments ----
+    match /fittingAppointments/{apptId} {
+      allow get: if isValidId(apptId) && isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isAdmin());
+      allow create, update: if isValidId(apptId) && isAdmin() && isValidFitting(incoming());
+      allow delete: if isValidId(apptId) && isAdmin();
+    }
+
+    // ---- Immutable Audit Logs ----
+    match /auditLogs/{auditId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(auditId) && isAdmin() && isValidAudit(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile containing contact details, RBAC role, and language preference.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 300 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "preferredLang": { "type": "string", "enum": ["en", "si"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["fullName", "email", "role", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "FabricItem": {
+      "title": "FabricItem",
+      "description": "Studio fabric swatch (redi warga) catalog entry with meter stock tracking.",
+      "type": "object",
+      "properties": {
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nameSi": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "code": { "type": "string", "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "maxLength": 60 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "swatchColor": { "type": "string", "maxLength": 20 },
+        "pricePerMeter": { "type": "number" },
+        "stockMeters": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "stockStatus": { "type": "string", "enum": ["in_stock", "low_stock", "out_of_stock"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["nameEn", "nameSi", "code", "pricePerMeter", "stockMeters", "stockStatus", "isActive", "createdAt"]
+    },
+    "DesignItem": {
+      "title": "DesignItem",
+      "description": "Tailoring design lookbook item.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "titleSi": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "garmentType": { "type": "string", "enum": ["saree_jacket", "frock", "skirt", "school_frock", "blouse", "womens_wear", "kids_wear", "bridal_party", "custom"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "basePrice": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["titleEn", "titleSi", "garmentType", "basePrice", "isActive", "createdAt"]
+    },
+    "MeasurementRecord": {
+      "title": "MeasurementRecord",
+      "description": "Bilingual customer measurement profile supporting exact 13-field saree_jacket and 11-field normal_garment templates.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "templateType": { "type": "string", "enum": ["saree_jacket", "normal_garment"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unit": { "type": "string", "enum": ["inch", "cm"] },
+        "version": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["customerId", "templateType", "label", "unit", "version", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Custom tailoring order with quote, payment status, fulfillment mode, and measurement snapshot.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "maxLength": 32, "pattern": "^ST-[0-9]{4}-[0-9]{4}$" },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "customerAddress": { "type": "string", "maxLength": 300 },
+        "source": { "type": "string", "enum": ["online", "physical"] },
+        "purchaseType": { "type": "string", "enum": ["pickup", "delivery"] },
+        "garmentType": { "type": "string", "enum": ["saree_jacket", "frock", "skirt", "school_frock", "blouse", "womens_wear", "kids_wear", "bridal_party", "custom"] },
+        "customerOwnFabric": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "desiredDate": { "type": "string", "maxLength": 20 },
+        "isExpress": { "type": "boolean" },
+        "quotedPrice": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "finalPrice": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending_quote", "awaiting_confirmation", "confirmed", "cutting", "stitching", "fitting", "ready", "completed", "cancelled"] },
+        "paymentMode": { "type": "string", "enum": ["online", "physical"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "pending_review", "partial", "paid", "rejected"] },
+        "assignedTailor": { "type": "string", "maxLength": 80 },
+        "rackCode": { "type": "string", "maxLength": 24 },
+        "fittingDate": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["orderCode", "customerId", "customerName", "garmentType", "status", "paymentMode", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "PaymentProof": {
+      "title": "PaymentProof",
+      "description": "Uploaded bank transfer slip or recorded physical payment.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderCode": { "type": "string", "maxLength": 32 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["bank_transfer", "cash", "card", "online_gateway"] },
+        "referenceCode": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["orderId", "orderCode", "customerId", "amount", "method", "referenceCode", "status", "createdAt"]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Queued and dispatched order completion notifications.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderCode": { "type": "string", "maxLength": 32 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "channel": { "type": "string", "enum": ["gmail", "whatsapp", "sms", "in_app"] },
+        "recipient": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["queued", "sent", "failed"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["orderId", "customerId", "channel", "recipient", "message", "status", "createdAt"]
+    },
+    "FittingAppointment": {
+      "title": "FittingAppointment",
+      "description": "Scheduled fitting appointments linked to orders.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "locationMode": { "type": "string", "enum": ["in_shop", "virtual"] },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["orderId", "customerId", "scheduledAt", "locationMode", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["actorId", "action", "entityType", "entityId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private customer/admin profiles isolated to owner or admin."
+    },
+    "/fabrics/{fabricId}": {
+      "schema": { "$ref": "FabricItem" },
+      "description": "Publicly readable fabric swatch catalog; admin writable."
+    },
+    "/designs/{designId}": {
+      "schema": { "$ref": "DesignItem" },
+      "description": "Publicly readable design lookbook; admin writable."
+    },
+    "/measurements/{measurementId}": {
+      "schema": { "$ref": "MeasurementRecord" },
+      "description": "Owner/admin measurement sheets (13 saree_jacket / 11 normal_garment)."
+    },
+    "/measurements/{measurementId}/history/{historyId}": {
+      "schema": { "$ref": "MeasurementRecord" },
+      "description": "Immutable archived measurement snapshots."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "OrderRecord" },
+      "description": "Orders scoped to owning customer or admin."
+    },
+    "/orders/{orderId}/priceHistory/{entryId}": {
+      "schema": { "$ref": "OrderRecord" },
+      "description": "Immutable price change audit ledger per order."
+    },
+    "/orders/{orderId}/messages/{messageId}": {
+      "schema": { "$ref": "OrderRecord" },
+      "description": "In-order customer/admin messaging thread."
+    },
+    "/paymentProofs/{paymentId}": {
+      "schema": { "$ref": "PaymentProof" },
+      "description": "Bank transfer slips and recorded physical payments."
+    },
+    "/notificationLogs/{logId}": {
+      "schema": { "$ref": "NotificationLog" },
+      "description": "Completion notification queue and dispatch logs (admin only)."
+    },
+    "/fittingAppointments/{apptId}": {
+      "schema": { "$ref": "FittingAppointment" },
+      "description": "Fitting schedule entries for customers and admin."
+    },
+    "/auditLogs/{auditId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Immutable admin audit log records."
+    }
+  }
+}
